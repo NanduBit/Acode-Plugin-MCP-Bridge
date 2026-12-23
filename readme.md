@@ -1,18 +1,17 @@
-# Acode TypeScript template
+# MCP Bridge for Acode
 
-Official TypeScript template for Acode plugins.
+MCP bridge from your acode project to ai agents like claude.
 
-Read the [plugin docs](https://docs.acode.app/) before you start.
+> [!NOTE]
+> This plugin is currently in early development.
 
-## Features
+## Details
 
-- TypeScript with `acode-plugin-types`
-- esbuild bundling, watch + local serve
-- `plugin.zip` packaging from the repo root
+- **Plugin ID:** `com.nandubit.acode.mcpbridge`
+- **Minimum Acode version code:** `290`
+- **Repository:** [NanduBit/Acode-Plugin-MCP-Bridge](https://github.com/NanduBit/Acode-Plugin-MCP-Bridge)
 
-For a plugin UI example with Preact, see [acode-plugin-preact](https://github.com/Acode-Foundation/acode-plugin-preact).
-
-## Scripts
+## Development
 
 ```sh
 npm install
@@ -26,3 +25,16 @@ In Acode, install from **Plugins → + → Remote** using:
 ```
 http://<your-ip>:3000/plugin.zip
 ```
+
+## Changelog
+
+See [changelogs.md](changelogs.md) for the release history.
+
+## License
+
+This project is licensed under the MIT License. See the [`LICENSE`](LICENSE) file.
+
+## Author
+
+- Maintained by [@NanduBit](https://github.com/NanduBit)
+- **Email:** nandufrlol@gmail.com

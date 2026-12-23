@@ -1,22 +1,29 @@
 {
   "$schema": "https://acode.app/schema/plugin/v0.1.0.json",
-  "id": "acode.plugin",
-  "name": "Plugin",
+  "id": "com.nandubit.acode.mcpbridge",
+  "name": "MCP Bridge",
   "main": "main.js",
   "version": "1.0.0",
   "readme": "readme.md",
   "changelogs": "changelogs.md",
-  "repository": "https://github.com/Acode-Foundation/AcodeTSTemplate.git",
+  "repository": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge",
   "icon": "icon.png",
   "files": [],
   "minVersionCode": 290,
   "license": "MIT",
-  "keywords": [],
+  "keywords": [
+    "acode",
+    "acode-plugin",
+    "mcp",
+    "bridge",
+    "ai",
+    "claude"
+  ],
   "price": 0,
   "permissions": [],
   "author": {
-    "name": "",
-    "email": "",
-    "github": ""
+    "name": "NanduBit",
+    "email": "nandufrlol@gmail.com",
+    "github": "NanduBit"
   }
 }
