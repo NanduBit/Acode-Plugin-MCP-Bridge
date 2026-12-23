@@ -1,10 +1,26 @@
 {
-  "name": "acode-plugin",
+  "name": "acode-plugin-mcp-bridge",
   "version": "1.0.0",
-  "description": "TypeScript template for Acode plugins",
+  "description": "MCP bridge from your acode project to ai agents like claude.",
   "main": "dist/main.js",
-  "repository": "https://github.com/Acode-Foundation/AcodeTSTemplate.git",
-  "author": "Acode Foundation",
+  "repository": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge",
+  "homepage": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge#readme",
+  "bugs": {
+    "url": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge/issues"
+  },
+  "keywords": [
+    "acode",
+    "acode-plugin",
+    "mcp",
+    "bridge",
+    "ai",
+    "claude"
+  ],
+  "author": {
+    "name": "NanduBit",
+    "email": "nandufrlol@gmail.com",
+    "url": "https://github.com/NanduBit"
+  },
   "license": "MIT",
   "dependencies": {
     "acode-plugin-types": "^1.12.9",
