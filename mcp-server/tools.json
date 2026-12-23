@@ -1,0 +1,727 @@
+[
+  {
+    "name": "workspace_info",
+    "description": "Get information about the open Acode workspace: added folders, open tabs, active file, and Executor/Terminal/FileIndex availability.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_directory",
+    "description": "List files and directories inside an Acode workspace folder or URI. Defaults to the first open workspace folder.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path within the workspace root, absolute path, or full Acode URI (file://, content://, ftp://, sftp://). Defaults to workspace root."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI to resolve relative paths against."
+        },
+        "recursive": {
+          "type": "boolean",
+          "description": "Recursively list subdirectories. Defaults to false."
+        },
+        "maxDepth": {
+          "type": "number",
+          "description": "Maximum recursion depth when recursive is true. Defaults to 4."
+        },
+        "includeHidden": {
+          "type": "boolean",
+          "description": "Include dotfiles and hidden directories. Defaults to false."
+        },
+        "maxEntries": {
+          "type": "number",
+          "description": "Maximum number of entries to return. Defaults to 500."
+        }
+      }
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a file from the Acode workspace (returns the live unsaved editor buffer if the file is currently open in Acode). Supports optional line slicing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "startLine": {
+          "type": "number",
+          "description": "Optional 1-indexed starting line number."
+        },
+        "endLine": {
+          "type": "number",
+          "description": "Optional 1-indexed inclusive ending line number."
+        },
+        "preferDisk": {
+          "type": "boolean",
+          "description": "Read directly from disk instead of an open unsaved editor buffer."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "write_file",
+    "description": "Create or overwrite a file in Acode. Automatically creates missing parent directories and updates the open editor tab in place if the file is open.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "content": {
+          "type": "string",
+          "description": "Full text content to write to the file."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "openInEditor": {
+          "type": "boolean",
+          "description": "Open or focus the file in an Acode editor tab after writing."
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ]
+    }
+  },
+  {
+    "name": "edit_file",
+    "description": "Apply a surgical edit to an existing file: either exact find-and-replace (oldText -> newText) or line-range replacement (startLine/endLine -> newText). Updates live open editor buffer and saves.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "oldText": {
+          "type": "string",
+          "description": "Exact text to search for and replace."
+        },
+        "newText": {
+          "type": "string",
+          "description": "Replacement text."
+        },
+        "replaceAll": {
+          "type": "boolean",
+          "description": "Replace all occurrences of oldText instead of requiring a single match. Defaults to false."
+        },
+        "startLine": {
+          "type": "number",
+          "description": "1-indexed start line for line-range replacement (alternative to oldText)."
+        },
+        "endLine": {
+          "type": "number",
+          "description": "1-indexed inclusive end line for line-range replacement."
+        }
+      },
+      "required": [
+        "path",
+        "newText"
+      ]
+    }
+  },
+  {
+    "name": "delete_path",
+    "description": "Delete a file or directory from the Acode workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "move_path",
+    "description": "Move or rename a file or directory. Provide destination as a target directory/URI or new name.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Source path or URI."
+        },
+        "destination": {
+          "type": "string",
+          "description": "Destination path, URI, or new filename when renameOnly is true."
+        },
+        "renameOnly": {
+          "type": "boolean",
+          "description": "Rename in place within the same parent directory using destination as the new name."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        }
+      },
+      "required": [
+        "source",
+        "destination"
+      ]
+    }
+  },
+  {
+    "name": "copy_path",
+    "description": "Copy a file or directory to a destination directory URI/path.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Source path or URI."
+        },
+        "destinationDir": {
+          "type": "string",
+          "description": "Destination directory path or URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        }
+      },
+      "required": [
+        "source",
+        "destinationDir"
+      ]
+    }
+  },
+  {
+    "name": "create_directory",
+    "description": "Create a directory (and any missing parent directories).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "stat_path",
+    "description": "Check if a file or directory exists and get its metadata (type, size, modifiedDate, permissions).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "search_files",
+    "description": "Search for text or regular expression matches across the Acode workspace (uses native FileIndex when supported, with recursive fs fallback).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Search string or regex pattern."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI to restrict the search."
+        },
+        "isRegex": {
+          "type": "boolean",
+          "description": "Treat query as a regular expression. Defaults to false."
+        },
+        "caseSensitive": {
+          "type": "boolean",
+          "description": "Case-sensitive search. Defaults to false."
+        },
+        "include": {
+          "type": "string",
+          "description": "Optional comma-separated glob patterns to include (e.g. '*.ts,*.js')."
+        },
+        "exclude": {
+          "type": "string",
+          "description": "Optional comma-separated glob patterns to exclude."
+        },
+        "maxResults": {
+          "type": "number",
+          "description": "Maximum total matches to return. Defaults to 100."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "find_files",
+    "description": "Find files in the Acode workspace matching a name/path substring or glob pattern.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "Substring or glob pattern (e.g. 'main.ts', '*.json', 'src/**')."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "includeDirectories": {
+          "type": "boolean",
+          "description": "Include directories in results. Defaults to false."
+        },
+        "maxResults": {
+          "type": "number",
+          "description": "Maximum number of results. Defaults to 200."
+        }
+      },
+      "required": [
+        "pattern"
+      ]
+    }
+  },
+  {
+    "name": "get_open_files",
+    "description": "List all open editor tabs in Acode with URI, unsaved state, readOnly, pinned, and active status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_active_editor",
+    "description": "Get the currently active editor file's URI, content (optional slice), cursor position, selection range/text, and language mode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeContent": {
+          "type": "boolean",
+          "description": "Include file content. Defaults to true."
+        },
+        "startLine": {
+          "type": "number",
+          "description": "Optional 1-indexed start line."
+        },
+        "endLine": {
+          "type": "number",
+          "description": "Optional 1-indexed inclusive end line."
+        }
+      }
+    }
+  },
+  {
+    "name": "open_file",
+    "description": "Open a file in an Acode editor tab (or focus it if already open) and optionally jump to a line and column.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative path, absolute path, or full Acode URI."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "line": {
+          "type": "number",
+          "description": "Optional 1-indexed line number to jump to."
+        },
+        "column": {
+          "type": "number",
+          "description": "Optional 1-indexed column number."
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "save_file",
+    "description": "Save the active file, a specific open file, or all unsaved files in Acode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Optional file path/URI to save. Defaults to active file."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "saveAll": {
+          "type": "boolean",
+          "description": "Save all unsaved open files. Defaults to false."
+        }
+      }
+    }
+  },
+  {
+    "name": "close_file",
+    "description": "Close an open editor tab in Acode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Optional file path/URI to close. Defaults to active file."
+        },
+        "root": {
+          "type": "string",
+          "description": "Optional workspace folder name, id, or URI."
+        },
+        "force": {
+          "type": "boolean",
+          "description": "Force close even if there are unsaved changes. Defaults to false."
+        }
+      }
+    }
+  },
+  {
+    "name": "editor_insert",
+    "description": "Insert text at the cursor or replace the active editor's content.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Text to insert or replace with."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "insert",
+            "replace_all"
+          ],
+          "description": "'insert' inserts at cursor/selection; 'replace_all' replaces the entire buffer."
+        },
+        "save": {
+          "type": "boolean",
+          "description": "Save the file after editing. Defaults to false."
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "goto_line",
+    "description": "Move the active editor cursor to a specific 1-indexed line and optional column.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "number",
+          "description": "1-indexed line number."
+        },
+        "column": {
+          "type": "number",
+          "description": "1-indexed column number. Defaults to 1."
+        }
+      },
+      "required": [
+        "line"
+      ]
+    }
+  },
+  {
+    "name": "list_acode_commands",
+    "description": "List commands registered in Acode's command palette.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "description": "Optional case-insensitive filter substring."
+        }
+      }
+    }
+  },
+  {
+    "name": "run_acode_command",
+    "description": "Execute a registered Acode command by name (e.g. 'save', 'format', 'open-terminal').",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Registered Acode command name."
+        },
+        "args": {
+          "description": "Optional argument passed to the command."
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "show_notification",
+    "description": "Display a toast or alert dialog in Acode to notify the user.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "Notification text to show."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "toast",
+            "alert"
+          ],
+          "description": "Display mode. Defaults to 'toast'."
+        },
+        "title": {
+          "type": "string",
+          "description": "Dialog title when kind is 'alert'."
+        }
+      },
+      "required": [
+        "message"
+      ]
+    }
+  },
+  {
+    "name": "run_command",
+    "description": "Run a shell command in Acode via Executor (uses Alpine Linux if installed or Android shell). Returns stdout, stderr, exitCode, and duration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Shell command line to execute."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Working directory path (or Acode root name/URI). Defaults to active workspace folder if resolvable to a shell path."
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "alpine",
+            "android"
+          ],
+          "description": "Execution environment. Defaults to the plugin's configured commandBackend setting."
+        },
+        "timeoutMs": {
+          "type": "number",
+          "description": "Timeout in milliseconds. Defaults to 120000."
+        }
+      },
+      "required": [
+        "command"
+      ]
+    }
+  },
+  {
+    "name": "start_process",
+    "description": "Start a long-running background shell process via Acode Executor (e.g. dev server, watcher, build). Use process_output, process_write, and process_stop to manage it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Shell command to run in the background."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Working directory path."
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "alpine",
+            "android"
+          ],
+          "description": "Execution environment."
+        }
+      },
+      "required": [
+        "command"
+      ]
+    }
+  },
+  {
+    "name": "process_output",
+    "description": "Read buffered stdout/stderr output and status of a background process started with start_process.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Process ID returned by start_process."
+        },
+        "tailLines": {
+          "type": "number",
+          "description": "Return only the last N lines."
+        },
+        "sinceOffset": {
+          "type": "number",
+          "description": "Character offset into the output buffer to read incrementally from."
+        },
+        "clear": {
+          "type": "boolean",
+          "description": "Clear the stored buffer after reading. Defaults to false."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "process_write",
+    "description": "Write input to stdin of a running background process started with start_process.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Process ID returned by start_process."
+        },
+        "input": {
+          "type": "string",
+          "description": "Text to send to stdin (include '\\n' if submitting a line)."
+        }
+      },
+      "required": [
+        "id",
+        "input"
+      ]
+    }
+  },
+  {
+    "name": "process_stop",
+    "description": "Stop a running background process started with start_process.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Process ID returned by start_process."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "process_list",
+    "description": "List all managed background processes started by the MCP bridge.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "terminal_list",
+    "description": "List open visual Acode Terminal tabs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "terminal_open",
+    "description": "Open a new visual Acode Terminal tab and optionally run a command in it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name for the terminal tab."
+        },
+        "command": {
+          "type": "string",
+          "description": "Optional command to execute after opening."
+        },
+        "serverMode": {
+          "type": "boolean",
+          "description": "Connect to Alpine server backend (default true)."
+        }
+      }
+    }
+  },
+  {
+    "name": "terminal_write",
+    "description": "Write text or execute a command in an existing visual Acode Terminal tab.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Terminal tab ID from terminal_list or terminal_open."
+        },
+        "data": {
+          "type": "string",
+          "description": "Text to write (ANSI supported)."
+        },
+        "submit": {
+          "type": "boolean",
+          "description": "Append carriage return ('\\r') to execute as a shell command. Defaults to true."
+        }
+      },
+      "required": [
+        "id",
+        "data"
+      ]
+    }
+  }
+]

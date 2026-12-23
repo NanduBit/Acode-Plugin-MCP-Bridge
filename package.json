@@ -34,7 +34,10 @@
   "scripts": {
     "dev": "node esbuild.config.mjs --serve",
     "build": "tsc --noEmit && node esbuild.config.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "mcp-server": "node mcp-server/index.mjs",
+    "mcp-server:http": "node mcp-server/index.mjs --http",
+    "test": "node --test tests/*.test.mjs"
   },
   "browserslist": "cover 100%,not android < 5"
 }
