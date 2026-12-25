@@ -26,7 +26,7 @@
 > MCP server doesnt allow AI's to execute shell commands by default, you have to enable that in plugin settings.
 
 > [!TIP]
-> This plugin was made to work with any AI. I recommend using claude to start out. See [How to add custom MCP to claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). You can directly make AI do work on your acode project inside the chat.
+> This plugin was made to work with any AI. I recommend using claude to start out. See [How to add custom MCP to claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) or visit [Screenshot](#screenshot) for claude app setup. You can directly make AI do work on your acode project inside the chat.
 
 ## Screenshots
 
@@ -34,6 +34,20 @@
 <summary><b>&#128248; View Screenshots</b></summary>
 
 <img src="https://i.ibb.co/pvHRGWDX/Screenshot-20261225-182854-Acode.jpg" alt="MCP Bridge screenshot 1">
+
+
+</details>
+<br>
+<details>
+<summary><b>&#128248; View Claude App Setup</b></summary>
+
+<a href="https://ibb.co/wNVQwnxG"><img src="https://i.ibb.co/7JPpR36M/Screenshot-20261226-000621-Claude.jpg" alt="Screenshot-20261226-000621-Claude" border="0"></a>
+<a href="https://ibb.co/ZpKBm9dc"><img src="https://i.ibb.co/5gvrFZTs/Screenshot-20261226-000606-Claude.jpg" alt="Screenshot-20261226-000606-Claude" border="0"></a>
+<a href="https://ibb.co/49PsMC5"><img src="https://i.ibb.co/d1Gb6Xz/Screenshot-20261226-000540-Claude.jpg" alt="Screenshot-20261226-000540-Claude" border="0"></a>
+<a href="https://ibb.co/1f66N324"><img src="https://i.ibb.co/KjwwgYy8/Screenshot-20261226-000528-Claude.jpg" alt="Screenshot-20261226-000528-Claude" border="0"></a>
+<a href="https://ibb.co/tT9szfnk"><img src="https://i.ibb.co/nNFcB24Z/Screenshot-20261226-000453-Claude.jpg" alt="Screenshot-20261226-000453-Claude" border="0"></a>
+<a href="https://ibb.co/m5PWMPx6"><img src="https://i.ibb.co/8gQZSQh6/Screenshot-20261226-000502-Claude.jpg" alt="Screenshot-20261226-000502-Claude" border="0"></a>
+<a href="https://ibb.co/YF71tL6D"><img src="https://i.ibb.co/C35YnHqJ/Screenshot-20261226-000431-Claude.jpg" alt="Screenshot-20261226-000431-Claude" border="0"></a>
 
 </details>
 
