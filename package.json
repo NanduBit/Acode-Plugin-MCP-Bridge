@@ -1,6 +1,6 @@
 {
   "name": "acode-plugin-mcp-bridge",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "In-plugin MCP server exposing your Acode project to AI agents like Claude.",
   "main": "dist/main.js",
   "repository": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge",
