@@ -53,6 +53,9 @@ const buildConfig = {
   logLevel: "info",
   color: true,
   outdir: "dist",
+  loader: {
+    ".png": "dataurl",
+  },
   plugins: [zipPlugin],
 };
 

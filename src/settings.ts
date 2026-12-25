@@ -1,19 +1,26 @@
 import plugin from "../plugin.json";
-import type { CommandBackend, McpBridgeSettings } from "./types";
+import type {
+	CommandBackend,
+	McpBridgeSettings,
+	TunnelProvider,
+} from "./types";
 
 export const DEFAULT_SETTINGS: McpBridgeSettings = {
-	serverUrl: "ws://127.0.0.1:8765/acode",
-	authToken: "",
-	autoConnect: true,
-	autoReconnect: true,
-	reconnectDelayMs: 3000,
+	port: 8080,
+	autoStart: true,
+	tunnelProvider: "ssh-auto",
+	tunnelCommand: "",
+	tunnelPublicUrl: "",
 	allowShellCommands: true,
 	confirmDestructive: false,
 	commandBackend: "auto",
-	requestTimeoutMs: 120000,
 	maxLogEntries: 150,
 	showStatusToasts: true,
 };
+
+export function getMcpEndpoint(port: number): string {
+	return `http://127.0.0.1:${port}/mcp`;
+}
 
 function getAppSettings(): Acode.Settings | null {
 	try {
@@ -28,11 +35,6 @@ export function loadSettings(): McpBridgeSettings {
 	const raw = appSettings?.value as Record<string, unknown> | undefined;
 	const saved = (raw?.[plugin.id] ?? {}) as Partial<McpBridgeSettings>;
 
-	const serverUrl =
-		typeof saved.serverUrl === "string" && saved.serverUrl.trim()
-			? saved.serverUrl.trim()
-			: DEFAULT_SETTINGS.serverUrl;
-
 	const backend: CommandBackend =
 		saved.commandBackend === "alpine" ||
 		saved.commandBackend === "android" ||
@@ -40,26 +42,41 @@ export function loadSettings(): McpBridgeSettings {
 			? saved.commandBackend
 			: DEFAULT_SETTINGS.commandBackend;
 
+	const savedProvider = saved.tunnelProvider as string | undefined;
+	const savedCommand =
+		typeof saved.tunnelCommand === "string" ? saved.tunnelCommand : "";
+	let tunnelProvider: TunnelProvider;
+	if (
+		savedProvider === "ssh-auto" ||
+		savedProvider === "ssh-serveo" ||
+		savedProvider === "ssh-pinggy" ||
+		savedProvider === "ssh-localhost-run" ||
+		savedProvider === "custom"
+	) {
+		tunnelProvider = savedProvider;
+	} else if (savedProvider === "cloudflared") {
+		// Migrate the old auto-installed cloudflared default to the SSH tunnel;
+		// users who supplied a custom cloudflared/named-tunnel command keep it.
+		tunnelProvider = savedCommand.trim() ? "custom" : "ssh-auto";
+	} else {
+		tunnelProvider = DEFAULT_SETTINGS.tunnelProvider;
+	}
+
 	return {
-		serverUrl,
-		authToken:
-			typeof saved.authToken === "string"
-				? saved.authToken
-				: DEFAULT_SETTINGS.authToken,
-		autoConnect:
-			typeof saved.autoConnect === "boolean"
-				? saved.autoConnect
-				: DEFAULT_SETTINGS.autoConnect,
-		autoReconnect:
-			typeof saved.autoReconnect === "boolean"
-				? saved.autoReconnect
-				: DEFAULT_SETTINGS.autoReconnect,
-		reconnectDelayMs: clampNumber(
-			saved.reconnectDelayMs,
-			1000,
-			60000,
-			DEFAULT_SETTINGS.reconnectDelayMs,
-		),
+		port: clampNumber(saved.port, 1, 65535, DEFAULT_SETTINGS.port),
+		autoStart:
+			typeof saved.autoStart === "boolean"
+				? saved.autoStart
+				: DEFAULT_SETTINGS.autoStart,
+		tunnelProvider,
+		tunnelCommand:
+			typeof saved.tunnelCommand === "string"
+				? saved.tunnelCommand
+				: DEFAULT_SETTINGS.tunnelCommand,
+		tunnelPublicUrl:
+			typeof saved.tunnelPublicUrl === "string"
+				? saved.tunnelPublicUrl
+				: DEFAULT_SETTINGS.tunnelPublicUrl,
 		allowShellCommands:
 			typeof saved.allowShellCommands === "boolean"
 				? saved.allowShellCommands
@@ -69,12 +86,6 @@ export function loadSettings(): McpBridgeSettings {
 				? saved.confirmDestructive
 				: DEFAULT_SETTINGS.confirmDestructive,
 		commandBackend: backend,
-		requestTimeoutMs: clampNumber(
-			saved.requestTimeoutMs,
-			5000,
-			600000,
-			DEFAULT_SETTINGS.requestTimeoutMs,
-		),
 		maxLogEntries: clampNumber(
 			saved.maxLogEntries,
 			20,
@@ -93,6 +104,7 @@ export function saveSettings(next: Partial<McpBridgeSettings>): McpBridgeSetting
 		...loadSettings(),
 		...next,
 	};
+	merged.port = clampNumber(merged.port, 1, 65535, DEFAULT_SETTINGS.port);
 	const appSettings = getAppSettings();
 	if (appSettings) {
 		const bag = appSettings.value as unknown as Record<string, unknown>;
@@ -110,43 +122,61 @@ export function createPluginSettingsUI(
 	return {
 		list: [
 			{
-				key: "serverUrl",
-				text: "Bridge WebSocket URL",
-				info: "WebSocket endpoint of the MCP bridge server (e.g. ws://127.0.0.1:8765/acode)",
-				value: current.serverUrl,
-				prompt: "Bridge WebSocket URL",
-				promptType: "url",
+				key: "port",
+				text: "MCP HTTP Port",
+				info: "Loopback port serving Streamable HTTP MCP at http://127.0.0.1:<port>/mcp",
+				value: current.port,
+				prompt: "MCP HTTP Port (1-65535)",
+				promptType: "number",
 				promptOptions: [
 					{
-						match: /^wss?:\/\/.+/i,
+						match: /^\d+$/,
 						required: true,
-						placeholder: "ws://127.0.0.1:8765/acode",
-						test: (value) =>
-							typeof value === "string" && /^wss?:\/\/.+/i.test(value.trim()),
+						placeholder: "8765",
+						test: (value) => {
+							const n = Number(value);
+							return Number.isInteger(n) && n >= 1 && n <= 65535;
+						},
 					},
+				],
+},
+			{
+				key: "autoStart",
+				text: "Start MCP server on startup",
+				info: "Start serving MCP HTTP automatically when Acode loads",
+				checkbox: current.autoStart,
+			},
+			{
+				key: "tunnelProvider",
+				text: "Tunnel provider",
+				info: "Auto installs OpenSSH in Alpine on first use and reconnects automatically; no manual commands needed",
+				value: current.tunnelProvider,
+				select: [
+					["ssh-auto", "Auto — serveo / pinggy / localhost.run (SSH)"],
+					["ssh-pinggy", "Pinggy (SSH)"],
+					["ssh-serveo", "Serveo (SSH)"],
+					["ssh-localhost-run", "localhost.run (SSH)"],
+					["custom", "Custom tunnel command"],
 				],
 			},
 			{
-				key: "authToken",
-				text: "Auth Token (optional)",
-				info: "Shared secret sent to the MCP bridge server when authentication is enabled",
-				value: current.authToken,
+				key: "tunnelCommand",
+				text: "Custom tunnel command",
+				info: "Optional override; {port} and {url} are substituted. Select the Custom provider or leave blank for the built-in SSH tunnel",
+				value: current.tunnelCommand,
+				valueText: (value) => (typeof value === "string" && value ? "Custom" : "Default"),
+				prompt: "Custom tunnel command (leave blank for built-in SSH tunnel)",
+				promptType: "text",
+			},
+			{
+				key: "tunnelPublicUrl",
+				text: "Public tunnel URL override",
+				info: "Optional for named/custom tunnels that do not print their public URL",
+				value: current.tunnelPublicUrl,
 				valueText: (value) =>
-					typeof value === "string" && value ? "••••••••" : "None",
-				prompt: "Auth Token (leave blank for none)",
-				promptType: "password",
-			},
-			{
-				key: "autoConnect",
-				text: "Auto-connect on startup",
-				info: "Automatically connect to the MCP bridge server when Acode loads",
-				checkbox: current.autoConnect,
-			},
-			{
-				key: "autoReconnect",
-				text: "Auto-reconnect",
-				info: "Retry connecting automatically if the bridge disconnects",
-				checkbox: current.autoReconnect,
+					typeof value === "string" && value ? "Custom" : "Auto-detected",
+				prompt: "Public HTTPS URL (leave blank to auto-detect)",
+				promptType: "url",
 			},
 			{
 				key: "allowShellCommands",
@@ -174,7 +204,7 @@ export function createPluginSettingsUI(
 			{
 				key: "showStatusToasts",
 				text: "Show status toasts",
-				info: "Display brief toast notifications on connect/disconnect",
+				info: "Display brief toast notifications on start/stop",
 				checkbox: current.showStatusToasts,
 			},
 		],

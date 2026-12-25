@@ -473,16 +473,45 @@ export async function toolStatPath(
 		return { uri, exists: false };
 	}
 
-	const stat = await fs(uri).stat();
+	// Acode's Android FS returns `length`/`lastModified` while other providers
+	// return `size`/`modifiedDate`; normalize both shapes for MCP clients.
+	const raw = (await fs(uri).stat()) as Acode.Stat & {
+		length?: unknown;
+		lastModified?: unknown;
+	};
+	const isDirectory = Boolean(raw.isDirectory);
+	const rawSize =
+		typeof raw.size === "number"
+			? raw.size
+			: typeof raw.length === "number"
+				? raw.length
+				: 0;
+	const rawModified =
+		raw.modifiedDate !== undefined ? raw.modifiedDate : raw.lastModified;
+	let modifiedDate = 0;
+	if (typeof rawModified === "number" && Number.isFinite(rawModified)) {
+		modifiedDate = rawModified;
+	} else if (typeof rawModified === "string" && rawModified) {
+		const parsed = Date.parse(rawModified);
+		if (!Number.isNaN(parsed)) modifiedDate = parsed;
+	}
+	const canRead = raw.canRead !== false;
+	// On Android, Acode's stat() tests write access by opening the URI as an
+	// output stream, which always fails for directories. Treat readable
+	// directories as writable rather than reporting a false negative.
+	const canWrite = isDirectory
+		? raw.canWrite === true || canRead
+		: raw.canWrite !== false;
+
 	return {
 		uri,
 		exists: true,
-		name: stat.name,
-		type: stat.isDirectory ? "directory" : stat.isLink ? "link" : "file",
-		size: stat.size,
-		modifiedDate: stat.modifiedDate,
-		canRead: stat.canRead,
-		canWrite: stat.canWrite,
+		name: raw.name,
+		type: isDirectory ? "directory" : raw.isLink ? "link" : "file",
+		size: rawSize,
+		modifiedDate,
+		canRead,
+		canWrite,
 	};
 }
 

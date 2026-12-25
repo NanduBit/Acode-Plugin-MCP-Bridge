@@ -1,160 +1,233 @@
+<div align="center">
+
+<img src="icon.png" alt="Logo" width="80">
+
+
 # MCP Bridge for Acode
 
-MCP bridge from your Acode project to AI agents like Claude — letting agents read/edit files, manage open editor tabs, run Acode commands, execute shell commands via Executor, manage background processes, and control Acode Terminal tabs.
+[![Version](https://img.shields.io/github/v/release/NanduBit/Acode-Plugin-MCP-Bridge)](https://github.com/NanduBit/Acode-Plugin-MCP-Bridge/releases)
+[![License](https://img.shields.io/github/license/NanduBit/Acode-Plugin-MCP-Bridge)](LICENSE)
+[![Built with Acode](https://img.shields.io/badge/Built_with-Acode-orange?style=flat)](https://acode.app)
+[![MCP](https://img.shields.io/badge/Protocol-MCP-black?style=flat)](https://modelcontextprotocol.io)
 
-## Architecture
+**An MCP server inside the Acode editor, so AI agents can work directly in your projects.**
 
-```
-AI Agent (Claude Code / Claude Desktop / Cursor / OpenCode)
-   │  MCP JSON-RPC 2.0 (stdio or Streamable HTTP POST /mcp)
-   ▼
-mcp-server/index.mjs   (zero-dependency Node.js server)
-   │  WebSocket (ws://<host>:<port>/acode, optional Bearer/query token)
-   ▼
-Acode Plugin (com.nandubit.acode.mcpbridge)
-   ├── Workspace & Files   (acode fs, FileIndex, openFolder)
-   ├── Live Editor & UI    (editorManager, commands, toast/alert)
-   └── Shell & Terminal    (Executor, Terminal API)
-```
+[Screenshots](#screenshots) &bull; [Features](#features) &bull; [Requirements](#requirements) &bull; [Installation](#installation) &bull; [Connect](#connect-your-agent) &bull; [Tunnel](#public-tunnel) &bull; [Settings](#settings) &bull; [Security](#security) &bull; [Contributing](#contributing)
 
-## Details
+<img src="https://count.getloli.com/@git-acode-mcpbridge-nandubit?theme=moebooru&padding=5&offset=0&align=top&scale=1&pixelated=1&darkmode=auto" alt="View Counter" width="100">
 
-- **Plugin ID:** `com.nandubit.acode.mcpbridge`
-- **Minimum Acode version code:** `290`
-- **Companion server:** `mcp-server/index.mjs` (Node.js built-ins only — zero extra npm packages needed)
-- **Repository:** [NanduBit/Acode-Plugin-MCP-Bridge](https://github.com/NanduBit/Acode-Plugin-MCP-Bridge)
+</div>
 
-## Quick Start
 
-### 1. Build & install the Acode plugin
+> [!IMPORTANT]
+> The server has **no authentication**. Anyone who can reach the endpoint can read, change and delete your files, and run shell commands (allowed by default). Never share your tunnel URL, and stop the tunnel when you are done.
+
+## Screenshots
+
+<details>
+<summary><b>&#128248; View Screenshots</b></summary>
+
+<img src="https://i.ibb.co/pvHRGWDX/Screenshot-20261225-182854-Acode.jpg" alt="MCP Bridge screenshot 1">
+
+</details>
+
+## Features
+
+- **31 MCP tools** for files, search, the editor, shell, processes and terminals
+- **Runs inside Acode**, with no companion Node.js server
+- **One-tap public URL** through an SSH tunnel
+- **Automatic reconnect** when a free tunnel expires or the network drops
+- **Sidebar panel** with server controls, activity log and copy-ready client config
+- **Command Palette** commands for the server and tunnel
+
+## Requirements
+
+- Acode app version code 290 or newer (`minVersionCode` in `plugin.json`)
+- Node.js and npm, only if you build the plugin yourself
+- An internet connection for the public tunnel
+
+## Installation
+
+1. Get `plugin.zip`, or build it:
+
+   ```sh
+   git clone https://github.com/NanduBit/Acode-Plugin-MCP-Bridge.git
+   cd Acode-Plugin-MCP-Bridge
+   npm install
+   npm run build
+   ```
+
+2. Open **Settings** in Acode
+3. Select **Plugins**
+4. Tap **+** and choose **Local**
+5. Select the `plugin.zip` file
+6. Restart Acode
+
+## Connect your agent
+
+Open a project folder in Acode. The server starts automatically at `http://127.0.0.1:8080/mcp` (health check: `/health`).
+
+**Claude Code** (same device):
 
 ```sh
-npm install
-npm run build   # typecheck, bundle dist/main.js, write plugin.zip
+claude mcp add --transport http acode-mcp-bridge http://127.0.0.1:8080/mcp
 ```
 
-Install `plugin.zip` in Acode via **Settings → Plugins → + → Local** (or use `npm run dev` and install remotely from `http://<your-ip>:3000/plugin.zip`).
-
-### 2. Connect an AI agent
-
-#### Claude Code (stdio)
-
-```sh
-claude mcp add acode-mcp-bridge -- node /absolute/path/to/Acode-Plugin-MCP-Bridge/mcp-server/index.mjs
-```
-
-#### Claude Desktop / `.mcp.json` (stdio)
+**`.mcp.json` and other Streamable HTTP clients:**
 
 ```json
 {
   "mcpServers": {
     "acode-mcp-bridge": {
-      "command": "node",
-      "args": ["/absolute/path/to/Acode-Plugin-MCP-Bridge/mcp-server/index.mjs"],
-      "env": {
-        "MCP_BRIDGE_PORT": "8765"
-      }
+      "type": "http",
+      "url": "http://127.0.0.1:8080/mcp"
     }
   }
 }
 ```
 
-#### Streamable HTTP mode (`POST /mcp`)
+**Claude web or mobile app:** start the [public tunnel](#public-tunnel) and add the public `/mcp` URL as a custom connector.
+
+**Agent on a PC:** forward the port, then use the same local URL.
 
 ```sh
-node mcp-server/index.mjs --http --host 0.0.0.0 --port 8765 --token my-secret
+# USB debugging (run on the PC)
+adb forward tcp:8080 tcp:8080
+
+# SSH from Termux (run on the phone; the PC needs an SSH server)
+ssh -R 8080:127.0.0.1:8080 user@your-pc
 ```
 
-- MCP endpoint: `http://<host>:8765/mcp` (`Authorization: Bearer my-secret`)
-- Health/status endpoint: `http://<host>:8765/health`
-- Acode WebSocket endpoint: `ws://<host>:8765/acode`
+## Public tunnel
 
-### 3. Connect from Acode
+Tap **Start Tunnel** in the **MCP Server** sidebar. On first use, the plugin sets up Acode's Alpine terminal and installs OpenSSH for you. The sidebar then shows your public URL and copy-ready config.
 
-1. Open the **MCP Bridge** icon in Acode's sidebar (or run `MCP Bridge: Connect` from Command Palette).
-2. Set the **Bridge WebSocket URL**:
-   - **Same device (Termux / Alpine):** `ws://127.0.0.1:8765/acode`
-   - **PC over USB:** Run `adb reverse tcp:8765 tcp:8765`, then use `ws://127.0.0.1:8765/acode`
-   - **PC over Wi-Fi/LAN:** Start the server with `--host 0.0.0.0 --token <secret>` and use `ws://<pc-lan-ip>:8765/acode`
-3. Tap **Connect**. The sidebar shows live status, environment capabilities, and recent tool calls.
+| Provider | Notes |
+| --- | --- |
+| **Auto** (default) | Tries serveo, then pinggy, then localhost.run |
+| **Pinggy** | Free tunnels expire after about 60 minutes |
+| **Serveo** / **localhost.run** | Uses only that service |
+| **Custom command** | Your own tunnel client; supports `{port}`, `{url}` and `{bin}` |
 
-## Available MCP Tools (31)
+A free tunnel may get a new URL when it reconnects, so update your client. These are third-party services, and your traffic passes through them.
 
-### Workspace & Files
+## Tools
+
+<details>
+<summary><b>View all 31 tools</b></summary>
+
+### Files and workspace
+
 | Tool | Description |
 | --- | --- |
-| `workspace_info` | List open folders, tabs, active file, and Executor/Terminal/FileIndex capabilities |
-| `list_directory` | List files/directories (supports `recursive`, `maxDepth`, `includeHidden`) |
-| `read_file` | Read file content (prefers live unsaved editor buffer; supports `startLine`/`endLine`) |
-| `write_file` | Create or overwrite a file, auto-create parent folders, sync open tab |
-| `edit_file` | Exact find-and-replace (`oldText` → `newText`) or line-range edit, sync open tab |
-| `delete_path` | Delete a file or directory |
-| `move_path` | Move or rename a file or directory |
-| `copy_path` | Copy a file or directory |
-| `create_directory` | Create directories recursively |
-| `stat_path` | Check existence and metadata (type, size, modifiedDate, permissions) |
-| `search_files` | Search text or regex across workspace (native `FileIndex` with `fs` fallback) |
-| `find_files` | Find files by name substring or glob pattern |
+| `workspace_info` | Open folders, tabs, active file and capabilities |
+| `list_directory` | List files, optionally recursive |
+| `read_file` | Read a file, including unsaved editor changes |
+| `write_file` | Create or overwrite a file |
+| `edit_file` | Find and replace, or replace a line range |
+| `delete_path` | Delete a file or folder |
+| `move_path` | Move or rename |
+| `copy_path` | Copy a file or folder |
+| `create_directory` | Create folders recursively |
+| `stat_path` | Check existence and metadata |
+| `search_files` | Text or regex search |
+| `find_files` | Find files by name or glob |
 
-### Editor, Commands & UI
+### Editor and UI
+
 | Tool | Description |
 | --- | --- |
-| `get_open_files` | List all open editor tabs |
-| `get_active_editor` | Active file content, cursor position, selection, and language mode |
-| `open_file` | Open/focus a file and optionally jump to `line`/`column` |
-| `save_file` | Save active file, specific file, or all unsaved files |
-| `close_file` | Close an open tab |
-| `editor_insert` | Insert text at cursor or replace entire active buffer |
-| `goto_line` | Move active editor cursor to line/column |
-| `list_acode_commands` | List registered Acode palette commands |
-| `run_acode_command` | Execute a registered Acode command |
-| `show_notification` | Display a toast or alert dialog in Acode |
+| `get_open_files` | List editor tabs |
+| `get_active_editor` | Content, cursor, selection and language mode |
+| `open_file` | Open a file at a line and column |
+| `save_file` | Save one file or all files |
+| `close_file` | Close a tab |
+| `editor_insert` | Insert at the cursor or replace the buffer |
+| `goto_line` | Move the cursor |
+| `list_acode_commands` | List Command Palette commands |
+| `run_acode_command` | Run an Acode command |
+| `show_notification` | Show a toast or alert |
 
-### Shell, Processes & Terminal
+### Shell and terminal
+
 | Tool | Description |
 | --- | --- |
-| `run_command` | Run a shell command via `Executor` (Alpine or Android shell) with timeout and exit code |
-| `start_process` | Start a long-running background process (dev server, watcher, build) |
-| `process_output` | Read incremental or tailed output and status of a managed process |
-| `process_write` | Send stdin to a running background process |
-| `process_stop` | Stop a running background process |
-| `process_list` | List managed background processes |
-| `terminal_list` | List open visual Acode Terminal tabs |
-| `terminal_open` | Open a visual Acode Terminal tab and optionally run a command |
-| `terminal_write` | Write text or run a command in an existing Terminal tab |
+| `run_command` | Run a command and get its output and exit code |
+| `start_process` | Start a background process |
+| `process_output` | Read its output and status |
+| `process_write` | Send input to it |
+| `process_stop` | Stop it |
+| `process_list` | List background processes |
+| `terminal_list` | List terminal tabs |
+| `terminal_open` | Open a terminal tab |
+| `terminal_write` | Type or run a command in a tab |
 
-## Settings & Security
+</details>
 
-Configure in **Settings → Plugins → MCP Bridge** or quickly toggle in the sidebar:
+## Settings
 
-- **Bridge WebSocket URL** — defaults to `ws://127.0.0.1:8765/acode`
-- **Auth Token** — optional shared secret verified in constant time (recommended when binding `--host 0.0.0.0`)
-- **Auto-connect / Auto-reconnect** — reconnect automatically with backoff
-- **Allow shell & process execution** — disable to limit agents to file/editor tools only
-- **Confirm delete / shell** — prompt before deleting files or executing commands
-- **Command backend** — `auto` (Alpine if installed), `alpine`, or `android`
+All settings are under the MCP Bridge plugin in Acode's plugin settings.
 
-## Development
+| Setting | Key | Options | Default | Description |
+| --- | --- | --- | --- | --- |
+| MCP HTTP Port | `port` | 1 to 65535 | 8080 | Local port for the server |
+| Start MCP server on startup | `autoStart` | On, Off | On | Start when Acode loads |
+| Allow shell & process execution | `allowShellCommands` | On, Off | On | Allow commands, processes and terminal input |
+| Confirm destructive actions | `confirmDestructive` | On, Off | Off | Ask before deleting files or running commands |
+| Command backend | `commandBackend` | `auto`, `alpine`, `android` | `auto` | Where commands run |
+| Show status toasts | `showStatusToasts` | On, Off | On | Show start and stop messages |
+| Tunnel provider | `tunnelProvider` | `ssh-auto`, `ssh-pinggy`, `ssh-serveo`, `ssh-localhost-run`, `custom` | `ssh-auto` | Which tunnel service to use (always runs in Acode's Alpine terminal) |
+| Custom tunnel command | `tunnelCommand` | Text | Empty | Overrides the built-in tunnel |
+| Public tunnel URL override | `tunnelPublicUrl` | URL | Empty | For tunnels that don't print their URL |
 
-```sh
-npm install
-npm run dev              # watch, serve on :3000, rebuild plugin.zip
-npm run typecheck        # tsc --noEmit
-npm run build            # typecheck, bundle, write plugin.zip
-npm test                 # run end-to-end MCP bridge tests
-npm run mcp-server       # start companion server (stdio + WebSocket)
-npm run mcp-server:http  # start companion server (Streamable HTTP + WebSocket)
-```
+## Security
+
+- **No sign-in or token.** Access to the URL is access to your Acode tools.
+- File tools accept absolute paths and URIs, not only paths inside the open folder.
+- Turning off **Allow shell & process execution** blocks new commands, processes and terminal input. File tools and `run_acode_command` stay available.
+- **Confirm destructive actions** does not prompt for file overwrites or moves.
+- The server sends `Access-Control-Allow-Origin: *`, so it does not restrict which web origins may call it.
+
+## Troubleshooting
+
+| Problem | Try this |
+| --- | --- |
+| `CreateServer` is unavailable | Update Acode |
+| Server fails to start | Change the port in settings |
+| Agent can't find your files | Open the project folder in Acode |
+| Shell tools are refused | Enable **Allow shell & process execution** |
+| Tunnel won't connect | Choose another provider or check your network |
+| Connection drops | Keep Acode running; the server stops if Android closes it |
 
 ## Changelog
 
-See [changelogs.md](changelogs.md) for the release history.
+See [changelogs.md](changelogs.md) for the full release history.
+
+## Contributing
+
+Pull requests are welcome!
+
+```sh
+npm run dev         # watch and serve plugin.zip on port 3000
+npm run typecheck   # tsc --noEmit
+npm test            # MCP server and tunnel tests
+```
+
+See the [`CreateServer` API notes](docs/acode-create-server.md) for how the server works.
 
 ## License
 
 This project is licensed under the MIT License. See the [`LICENSE`](LICENSE) file.
 
-## Author
+## Support
 
+- **Email:** [nandufrlol@gmail.com](mailto:nandufrlol@gmail.com)
 - Maintained by [@NanduBit](https://github.com/NanduBit)
-- **Email:** nandufrlol@gmail.com
+
+---
+
+<div align="center">
+
+*Happy coding &#10024;*
+
+</div>

@@ -39,11 +39,19 @@ export function getOpenFolderUtil(): Acode.OpenFolder | null {
 
 export function getWorkspaceRoots(): WorkspaceRootInfo[] {
 	const folders = (typeof window !== "undefined" ? window.addedFolder : []) ?? [];
-	return folders.map((f) => ({
-		id: f.id,
-		name: f.title,
-		url: f.url,
-	}));
+	return folders
+		.filter((f) => f && typeof f.url === "string")
+		.map((f) => ({
+			id:
+				typeof f.id === "string" && f.id.length > 0
+					? f.id
+					: f.url,
+			name:
+				typeof f.title === "string" && f.title.length > 0
+					? f.title
+					: f.url,
+			url: f.url,
+		}));
 }
 
 export function hasUriScheme(input: string): boolean {
@@ -63,13 +71,17 @@ export function findWorkspaceRoot(rootHint?: string): WorkspaceRootInfo | null {
 		return roots[0];
 	}
 
-	const normalized = rootHint.trim().toLowerCase();
+	const hint = typeof rootHint === "string" ? rootHint.trim() : "";
+	if (!hint) return null;
+	const normalized = hint.toLowerCase();
 	return (
-		roots.find(
-			(r) =>
-				r.id.toLowerCase() === normalized ||
-				r.name.toLowerCase() === normalized ||
-				r.url.toLowerCase() === normalized,
+		roots.find((r) =>
+			[r.id, r.name, r.url].some(
+				(value) =>
+					typeof value === "string" &&
+					value.length > 0 &&
+					value.toLowerCase() === normalized,
+			),
 		) ?? null
 	);
 }

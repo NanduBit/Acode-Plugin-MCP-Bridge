@@ -1,35 +1,32 @@
-import type { BridgeStatusSnapshot, McpBridgeClient } from "../bridge/client";
-import type { ToolRegistry } from "../tools/registry";
+import {
+	buildClaudeCodeCommand,
+	type BridgeStatusSnapshot,
+	type McpBridgeServer,
+} from "../bridge/server";
+import type { TunnelManager, TunnelStatusSnapshot } from "../bridge/tunnel";
+import { getMcpEndpoint } from "../settings";
 import { MCP_TOOLS } from "../tools/schema";
 import type { ActivityLogEntry, McpBridgeSettings } from "../types";
-import { getWorkspaceRoots } from "../workspace/paths";
 
 const STYLE_ID = "acode-mcp-bridge-styles";
 
-export function buildClaudeConfigSnippet(settings: McpBridgeSettings): string {
-	let port = "8765";
-	try {
-		const url = new URL(settings.serverUrl);
-		if (url.port) port = url.port;
-	} catch {
-		// Use default port
-	}
-
-	const env: Record<string, string> = {
-		MCP_BRIDGE_PORT: port,
+export function buildClaudeConfigSnippet(
+	settings: McpBridgeSettings,
+	publicHost?: string | null,
+): string {
+	const url = publicHost
+		? `${publicHost.replace(/\/$/, "")}/mcp`
+		: getMcpEndpoint(settings.port);
+	const entry: Record<string, unknown> = {
+		type: "http",
+		url,
 	};
-	if (settings.authToken) {
-		env.MCP_BRIDGE_TOKEN = settings.authToken;
-	}
+// no-sign-in: omit Authorization header
 
 	return JSON.stringify(
 		{
 			mcpServers: {
-				"acode-mcp-bridge": {
-					command: "node",
-					args: ["<path-to-repo>/mcp-server/index.mjs"],
-					env,
-				},
+				"Acode MCP": entry,
 			},
 		},
 		null,
@@ -67,17 +64,20 @@ export class McpSidebarPanel {
 	private container: HTMLElement | null = null;
 	private statusEl: HTMLElement | null = null;
 	private errorEl: HTMLElement | null = null;
-	private connectBtn: HTMLButtonElement | null = null;
+	private startBtn: HTMLButtonElement | null = null;
 	private urlEl: HTMLElement | null = null;
+	private cliEl: HTMLElement | null = null;
+	private tunnelStatusEl: HTMLElement | null = null;
+	private tunnelErrorEl: HTMLElement | null = null;
+	private tunnelUrlEl: HTMLElement | null = null;
+	private tunnelCliEl: HTMLElement | null = null;
+	private tunnelBtn: HTMLButtonElement | null = null;
 	private metaEl: HTMLElement | null = null;
 	private logEl: HTMLElement | null = null;
-	private autoConnectInput: HTMLInputElement | null = null;
-	private allowShellInput: HTMLInputElement | null = null;
-	private confirmInput: HTMLInputElement | null = null;
 
 	constructor(
-		private client: McpBridgeClient,
-		private registry: ToolRegistry,
+		private server: McpBridgeServer,
+		private tunnel: TunnelManager,
 		private getSettings: () => McpBridgeSettings,
 		private updateSettings: (patch: Partial<McpBridgeSettings>) => void,
 	) {}
@@ -91,10 +91,10 @@ export class McpSidebarPanel {
 		const header = el("div", "mcp-header");
 		const titleWrap = el("div", "mcp-title-wrap");
 		titleWrap.append(
-			el("span", "mcp-title", "MCP Bridge"),
+			el("span", "mcp-title", "MCP Server"),
 			el("span", "mcp-subtitle", `${MCP_TOOLS.length} tools`),
 		);
-		this.statusEl = el("div", "mcp-status-badge", "Disconnected");
+		this.statusEl = el("div", "mcp-status-badge", "Stopped");
 		header.append(titleWrap, this.statusEl);
 
 		this.errorEl = el("div", "mcp-error");
@@ -102,53 +102,80 @@ export class McpSidebarPanel {
 
 		const connCard = el("div", "mcp-card");
 		const urlRow = el("div", "mcp-row");
-		this.urlEl = el("code", "mcp-url", this.getSettings().serverUrl);
-		const editUrlBtn = button("Edit", "mcp-btn mcp-btn-sm", () =>
-			this.promptServerUrl(),
+		this.urlEl = el("code", "mcp-url", getMcpEndpoint(this.getSettings().port));
+		urlRow.append(
+			this.urlEl,
+			button("Port", "mcp-btn mcp-btn-sm", () => void this.promptPort()),
 		);
-		urlRow.append(this.urlEl, editUrlBtn);
 
 		const actionsRow = el("div", "mcp-actions");
-		this.connectBtn = button("Connect", "mcp-btn mcp-btn-primary", () => {
-			const state = this.client.getStatus().state;
-			if (state === "connected" || state === "connecting") {
-				this.client.disconnect();
+		this.startBtn = button("Start", "mcp-btn mcp-btn-primary", () => {
+			const state = this.server.getStatus().state;
+			if (state === "running" || state === "starting") {
+				this.server.stop();
 			} else {
-				this.client.connect();
+				this.server.start();
 			}
 		});
-		const tokenBtn = button("Token", "mcp-btn", () => this.promptAuthToken());
-		const copyBtn = button("Copy MCP Config", "mcp-btn", () => {
-			void this.copyConfig();
-		});
-		actionsRow.append(this.connectBtn, tokenBtn, copyBtn);
-		connCard.append(urlRow, actionsRow);
+		actionsRow.append(
+			this.startBtn,
+			button("Copy Config", "mcp-btn", () => void this.copyConfig()),
+		);
 
-		const togglesCard = el("div", "mcp-card");
-		togglesCard.append(el("div", "mcp-section-label", "Controls"));
-		const settings = this.getSettings();
-		const autoRow = toggleRow("Auto-connect", settings.autoConnect, (checked) => {
-			this.updateSettings({ autoConnect: checked });
+		const cliRow = el("div", "mcp-row");
+		this.cliEl = el("code", "mcp-cli", buildClaudeCodeCommand(this.getSettings()));
+		cliRow.append(
+			this.cliEl,
+			button("Copy CLI", "mcp-btn mcp-btn-sm", () => void this.copyCli()),
+		);
+
+		connCard.append(urlRow, actionsRow, cliRow);
+
+		const tunnelCard = el("div", "mcp-card");
+		const tunnelHead = el("div", "mcp-header");
+		tunnelHead.append(
+			el("span", "mcp-section-label", "Public Tunnel"),
+			(this.tunnelStatusEl = el("div", "mcp-status-badge", "Off")),
+		);
+		this.tunnelErrorEl = el("div", "mcp-error");
+		this.tunnelErrorEl.style.display = "none";
+
+		const tunnelUrlRow = el("div", "mcp-row");
+		this.tunnelUrlEl = el("code", "mcp-url", "Not started");
+		tunnelUrlRow.append(
+			this.tunnelUrlEl,
+			button("Copy URL", "mcp-btn mcp-btn-sm", () => void this.copyTunnelUrl()),
+		);
+
+		const tunnelActions = el("div", "mcp-actions");
+		this.tunnelBtn = button("Start Tunnel", "mcp-btn mcp-btn-primary", () => {
+			const state = this.tunnel.getStatus().state;
+			if (state === "active" || state === "starting") {
+				this.tunnel.stop();
+			} else {
+				this.server.start();
+				void this.tunnel.start();
+			}
 		});
-		this.autoConnectInput = autoRow.input;
-		const shellRow = toggleRow(
-			"Allow shell & processes",
-			settings.allowShellCommands,
-			(checked) => {
-				this.updateSettings({ allowShellCommands: checked });
-				void this.client.sendHello();
-			},
+		tunnelActions.append(
+			this.tunnelBtn,
+			button("Tunnel Config", "mcp-btn", () => void this.copyConfig()),
 		);
-		this.allowShellInput = shellRow.input;
-		const confirmRow = toggleRow(
-			"Confirm delete / shell",
-			settings.confirmDestructive,
-			(checked) => {
-				this.updateSettings({ confirmDestructive: checked });
-			},
+
+		const tunnelCliRow = el("div", "mcp-row");
+		this.tunnelCliEl = el("code", "mcp-cli", "");
+		tunnelCliRow.append(
+			this.tunnelCliEl,
+			button("Copy CLI", "mcp-btn mcp-btn-sm", () => void this.copyCli()),
 		);
-		this.confirmInput = confirmRow.input;
-		togglesCard.append(autoRow.row, shellRow.row, confirmRow.row);
+
+		tunnelCard.append(
+			tunnelHead,
+			this.tunnelErrorEl,
+			tunnelUrlRow,
+			tunnelActions,
+			tunnelCliRow,
+		);
 
 		const infoCard = el("div", "mcp-card");
 		infoCard.append(el("div", "mcp-section-label", "Environment"));
@@ -159,42 +186,41 @@ export class McpSidebarPanel {
 		const logHead = el("div", "mcp-log-head");
 		logHead.append(
 			el("span", "mcp-section-label", "Activity"),
-			button("Clear", "mcp-btn mcp-btn-sm", () => this.client.clearLogs()),
+			button("Clear", "mcp-btn mcp-btn-sm", () => this.server.clearLogs()),
 		);
 		this.logEl = el("div", "mcp-log-list");
 		logCard.append(logHead, this.logEl);
 
-		container.append(header, this.errorEl, connCard, togglesCard, infoCard, logCard);
+		container.append(
+			header,
+			this.errorEl,
+			connCard,
+			tunnelCard,
+			infoCard,
+			logCard,
+		);
 
 		this.unsubscribers.push(
-			this.client.onStatus((snap) => this.renderStatus(snap)),
-			this.client.onLog((entries) => this.renderLogs(entries)),
+			this.server.onStatus((snap) => this.renderStatus(snap)),
+			this.server.onLog((entries) => this.renderLogs(entries)),
+			this.tunnel.onStatus((snap) => this.renderTunnelStatus(snap)),
 		);
 		void this.refreshMeta();
 	}
 
 	syncSettings(): void {
 		const s = this.getSettings();
-		if (this.urlEl) this.urlEl.textContent = s.serverUrl;
-		if (this.autoConnectInput) this.autoConnectInput.checked = s.autoConnect;
-		if (this.allowShellInput) this.allowShellInput.checked = s.allowShellCommands;
-		if (this.confirmInput) this.confirmInput.checked = s.confirmDestructive;
-		void this.refreshMeta();
+		const tunnel = this.tunnel.getStatus();
+		if (this.urlEl) this.urlEl.textContent = getMcpEndpoint(s.port);
+		if (this.cliEl) {
+			this.cliEl.textContent = buildClaudeCodeCommand(s, tunnel.host);
+		}
+			void this.refreshMeta();
 	}
 
 	async refreshMeta(): Promise<void> {
 		if (!this.metaEl) return;
-		const caps = await this.registry.getCapabilities();
-		const roots = getWorkspaceRoots();
-		const openCount = editorManager?.files?.length ?? 0;
-
-		const rows = [
-			`Folders: ${roots.length}`,
-			`Open tabs: ${openCount}`,
-			`Executor: ${caps.executor ? "Yes" : "No"}`,
-			`Alpine: ${caps.alpineInstalled ? "Installed" : "Not installed"}`,
-			`FileIndex: ${caps.fileIndex ? "Yes" : "Fallback"}`,
-		];
+		const rows = await this.server.getEnvironmentSummary();
 		this.metaEl.innerHTML = "";
 		for (const line of rows) {
 			this.metaEl.append(el("div", "mcp-meta-item", line));
@@ -216,22 +242,22 @@ export class McpSidebarPanel {
 	private renderStatus(snap: BridgeStatusSnapshot): void {
 		if (this.statusEl) {
 			const labels: Record<string, string> = {
-				connected: "Connected",
-				connecting: "Connecting...",
-				disconnected: "Disconnected",
+				running: "Running",
+				starting: "Starting...",
+				stopped: "Stopped",
 				error: "Error",
 			};
 			this.statusEl.textContent = labels[snap.state] ?? snap.state;
 			this.statusEl.dataset.state = snap.state;
 		}
 		if (this.urlEl) {
-			this.urlEl.textContent = snap.serverUrl;
+			this.urlEl.textContent = snap.url;
 		}
-		if (this.connectBtn) {
-			const active = snap.state === "connected" || snap.state === "connecting";
-			this.connectBtn.textContent = active ? "Disconnect" : "Connect";
-			this.connectBtn.classList.toggle("mcp-btn-danger", active);
-			this.connectBtn.classList.toggle("mcp-btn-primary", !active);
+		if (this.startBtn) {
+			const active = snap.state === "running" || snap.state === "starting";
+			this.startBtn.textContent = active ? "Stop" : "Start";
+			this.startBtn.classList.toggle("mcp-btn-danger", active);
+			this.startBtn.classList.toggle("mcp-btn-primary", !active);
 		}
 		if (this.errorEl) {
 			if (snap.lastError) {
@@ -240,6 +266,58 @@ export class McpSidebarPanel {
 			} else {
 				this.errorEl.style.display = "none";
 			}
+		}
+	}
+
+	private renderTunnelStatus(snap: TunnelStatusSnapshot): void {
+		const labels: Record<string, string> = {
+			active: "Live",
+			installing: "Installing...",
+			starting: "Starting...",
+			stopped: "Off",
+			error: "Error",
+		};
+		if (this.tunnelStatusEl) {
+			this.tunnelStatusEl.textContent = labels[snap.state] ?? snap.state;
+			this.tunnelStatusEl.dataset.state = snap.state;
+		}
+		if (this.tunnelUrlEl) {
+			this.tunnelUrlEl.textContent =
+				snap.publicUrl ??
+				(snap.state === "installing"
+					? "Setting up tunnel..."
+					: snap.state === "starting"
+						? "Creating tunnel..."
+						: "Not started");
+		}
+		if (this.tunnelBtn) {
+			const active =
+				snap.state === "active" ||
+				snap.state === "starting" ||
+				snap.state === "installing";
+			this.tunnelBtn.textContent = active ? "Stop Tunnel" : "Start Tunnel";
+			this.tunnelBtn.classList.toggle("mcp-btn-danger", active);
+			this.tunnelBtn.classList.toggle("mcp-btn-primary", !active);
+		}
+		if (this.tunnelErrorEl) {
+			if (snap.lastError) {
+				this.tunnelErrorEl.textContent = snap.lastError;
+				this.tunnelErrorEl.style.display = "block";
+			} else {
+				this.tunnelErrorEl.style.display = "none";
+			}
+		}
+		if (this.cliEl) {
+			this.cliEl.textContent = buildClaudeCodeCommand(
+				this.getSettings(),
+				snap.host,
+			);
+		}
+		if (this.tunnelCliEl) {
+			this.tunnelCliEl.textContent = buildClaudeCodeCommand(
+				this.getSettings(),
+				snap.host,
+			);
 		}
 	}
 
@@ -266,48 +344,59 @@ export class McpSidebarPanel {
 		}
 	}
 
-	private async promptServerUrl(): Promise<void> {
+	private async promptPort(): Promise<void> {
 		const promptFn = acode.require("prompt") as Acode.Prompt;
 		const next = await promptFn(
-			"Bridge WebSocket URL",
-			this.getSettings().serverUrl,
-			"url",
+			"MCP HTTP Port (1-65535)",
+			String(this.getSettings().port),
+			"number",
 			{
-				placeholder: "ws://127.0.0.1:8765/acode",
-				match: /^wss?:\/\/.+/i,
+				placeholder: "8765",
+				match: /^\d+$/,
+				test: (value) => {
+					const n = Number(value);
+					return Number.isInteger(n) && n >= 1 && n <= 65535;
+				},
 			},
 		);
 		if (!next) return;
-		this.updateSettings({ serverUrl: next.trim() });
+		const port = Number(next);
+		if (!Number.isInteger(port) || port < 1 || port > 65535) return;
+		this.updateSettings({ port });
 		this.syncSettings();
-		this.client.reconnect();
-	}
-
-	private async promptAuthToken(): Promise<void> {
-		const promptFn = acode.require("prompt") as Acode.Prompt;
-		const next = await promptFn(
-			"Bridge Auth Token (leave empty to clear)",
-			this.getSettings().authToken,
-			"text",
-			{ placeholder: "Optional shared secret" },
-		);
-		if (next === null || next === undefined) return;
-		this.updateSettings({ authToken: next.trim() });
-		const toastFn = acode.require("toast") as Acode.Toast;
-		toastFn(next.trim() ? "Auth token updated" : "Auth token cleared", 2000);
-		if (this.client.getStatus().state === "connected") {
-			this.client.reconnect();
-		}
 	}
 
 	private async copyConfig(): Promise<void> {
-		const snippet = buildClaudeConfigSnippet(this.getSettings());
-		const ok = await copyToClipboard(snippet);
+		const snippet = buildClaudeConfigSnippet(
+			this.getSettings(),
+			this.tunnel.getStatus().host,
+		);
+		await this.copyWithToast(snippet, "Copied MCP config snippet to clipboard");
+	}
+
+	private async copyCli(): Promise<void> {
+		const cmd = buildClaudeCodeCommand(
+			this.getSettings(),
+			this.tunnel.getStatus().host,
+		);
+		await this.copyWithToast(cmd, "Copied Claude Code command");
+	}
+
+	private async copyTunnelUrl(): Promise<void> {
+		const url = this.tunnel.getStatus().publicUrl;
+		if (!url) {
+			const toastFn = acode.require("toast") as Acode.Toast;
+			toastFn("Start the tunnel first", 2000);
+			return;
+		}
+		await this.copyWithToast(url, "Copied public MCP URL");
+	}
+
+	private async copyWithToast(text: string, success: string): Promise<void> {
+		const ok = await copyToClipboard(text);
 		const toastFn = acode.require("toast") as Acode.Toast;
 		toastFn(
-			ok
-				? "Copied MCP config snippet to clipboard"
-				: "Could not copy — check clipboard permissions",
+			ok ? success : "Could not copy — check clipboard permissions",
 			2500,
 		);
 	}
@@ -354,12 +443,14 @@ export class McpSidebarPanel {
 	border: 1px solid var(--border-color, rgba(255,255,255,0.18));
 	background: rgba(148,163,184,0.18);
 }
-.mcp-status-badge[data-state="connected"] {
+.mcp-status-badge[data-state="running"],
+.mcp-status-badge[data-state="active"] {
 	color: #4ade80;
 	border-color: rgba(74,222,128,0.45);
 	background: rgba(74,222,128,0.12);
 }
-.mcp-status-badge[data-state="connecting"] {
+.mcp-status-badge[data-state="starting"],
+.mcp-status-badge[data-state="installing"] {
 	color: #facc15;
 	border-color: rgba(250,204,21,0.45);
 	background: rgba(250,204,21,0.12);
@@ -399,13 +490,17 @@ export class McpSidebarPanel {
 	align-items: center;
 	gap: 6px;
 }
-.mcp-url {
+.mcp-url, .mcp-cli {
 	flex: 1;
 	font-size: 11px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	opacity: 0.9;
+}
+.mcp-cli {
+	font-size: 10px;
+	opacity: 0.7;
 }
 .mcp-actions {
 	display: flex;
@@ -434,14 +529,6 @@ export class McpSidebarPanel {
 	background: rgba(239,68,68,0.2);
 	border-color: rgba(239,68,68,0.5);
 	color: #fca5a5;
-}
-.mcp-toggle {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	font-size: 11px;
-	cursor: pointer;
 }
 .mcp-meta {
 	display: grid;
@@ -519,19 +606,4 @@ function button(
 	btn.type = "button";
 	btn.addEventListener("click", onClick);
 	return btn;
-}
-
-function toggleRow(
-	label: string,
-	checked: boolean,
-	onChange: (value: boolean) => void,
-): { row: HTMLLabelElement; input: HTMLInputElement } {
-	const row = el("label", "mcp-toggle");
-	const span = el("span", "", label);
-	const input = document.createElement("input");
-	input.type = "checkbox";
-	input.checked = checked;
-	input.addEventListener("change", () => onChange(input.checked));
-	row.append(span, input);
-	return { row, input };
 }

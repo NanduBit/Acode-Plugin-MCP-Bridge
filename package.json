@@ -1,7 +1,7 @@
 {
   "name": "acode-plugin-mcp-bridge",
-  "version": "1.0.0",
-  "description": "MCP bridge from your acode project to ai agents like claude.",
+  "version": "2.1.0",
+  "description": "In-plugin MCP server exposing your Acode project to AI agents like Claude.",
   "main": "dist/main.js",
   "repository": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge",
   "homepage": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge#readme",
@@ -35,8 +35,6 @@
     "dev": "node esbuild.config.mjs --serve",
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "typecheck": "tsc --noEmit",
-    "mcp-server": "node mcp-server/index.mjs",
-    "mcp-server:http": "node mcp-server/index.mjs --http",
     "test": "node --test tests/*.test.mjs"
   },
   "browserslist": "cover 100%,not android < 5"

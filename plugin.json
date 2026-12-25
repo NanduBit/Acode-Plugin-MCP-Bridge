@@ -3,7 +3,7 @@
   "id": "com.nandubit.acode.mcpbridge",
   "name": "MCP Bridge",
   "main": "main.js",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "readme": "readme.md",
   "changelogs": "changelogs.md",
   "repository": "https://github.com/NanduBit/Acode-Plugin-MCP-Bridge",
