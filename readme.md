@@ -22,6 +22,12 @@
 > [!IMPORTANT]
 > The server has **no authentication**. Anyone who can reach the endpoint can read, change and delete your files, and run shell commands (allowed by default). Never share your tunnel URL, and stop the tunnel when you are done.
 
+> [!TIP]
+> MCP server doesnt allow AI's to execute shell commands by default, you have to enable that in plugin settings.
+
+> [!TIP]
+> This plugin was made to work with any AI. I recommend using claude to start out. See [How to add custom MCP to claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). You can directly make AI do work on your acode project inside the chat.
+
 ## Screenshots
 
 <details>
