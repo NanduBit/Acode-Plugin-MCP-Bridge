@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.png" alt="Logo" width="80">
+<img src="https://acode.app/plugin-icon/com.nandubit.acode.mcpbridge" alt="Logo" width="100">
 
 
 # MCP Bridge for Acode
